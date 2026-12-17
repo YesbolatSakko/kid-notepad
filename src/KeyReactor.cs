@@ -14,9 +14,12 @@ namespace KidNotepad
         public bool Shift { get; private set; }
         /// <summary>True if Ctrl, Alt or a Windows key is held (a "shortcut").</summary>
         public bool CommandModifier { get; private set; }
+        /// <summary>True if Ctrl, and only Ctrl (no Alt or Windows key), is held.</summary>
+        public bool CtrlOnly { get; private set; }
 
-        public KeyPress(Keys key, int scanCode, bool isRepeat, bool shift, bool commandModifier)
+        public KeyPress(Keys key, int scanCode, bool isRepeat, bool shift, bool commandModifier, bool ctrlOnly)
         {
+            CtrlOnly = ctrlOnly;
             Key = key;
             ScanCode = scanCode;
             IsRepeat = isRepeat;

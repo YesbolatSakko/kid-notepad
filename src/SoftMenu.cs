@@ -21,8 +21,23 @@ namespace KidNotepad
             public RectangleF Bounds;
         }
 
+        /// <summary>A small pill in the language row at the bottom (EN, KZ, RU...).</summary>
+        private sealed class Chip
+        {
+            public string Text;
+            public bool Selected;
+            public bool Dimmed;     // no translation yet
+            public Action Action;
+            public RectangleF Bounds;
+        }
+
+        private const int ChipBase = 1000;   // hit-test numbers for chips start here
+
         private readonly List<Item> _items = new List<Item>();
+        private readonly List<Chip> _chips = new List<Chip>();
         private readonly Font _font;
+        private readonly Font _chipFont;
+        private float _separatorY;
         private Bitmap _backdrop;   // what was on screen behind the menu (for the shadow/corners)
         private RectangleF _card;
         private int _hover = -1;
@@ -33,6 +48,7 @@ namespace KidNotepad
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Visible = false;
             _font = Theme.UiFont(19f);
+            _chipFont = Theme.UiFont(14f);
             Cursor = Cursors.Hand;
         }
 
@@ -43,9 +59,16 @@ namespace KidNotepad
             _items.Add(new Item { Text = text, Dot = dot, Action = action });
         }
 
+        /// <summary>Adds a pill to the one-line row at the bottom of the menu.</summary>
+        public void AddChip(string text, bool selected, bool dimmed, Action action)
+        {
+            _chips.Add(new Chip { Text = text, Selected = selected, Dimmed = dimmed, Action = action });
+        }
+
         public void ClearItems()
         {
             _items.Clear();
+            _chips.Clear();
         }
 
         /// <summary>Opens the menu with its top-left corner near <paramref name="at"/> (host client coordinates).</summary>
@@ -60,7 +83,16 @@ namespace KidNotepad
             foreach (var it in _items)
                 textW = Math.Max(textW, TextRenderer.MeasureText(it.Text, _font).Width);
             int cardW = Theme.S(22) + dot + Theme.S(16) + textW + Theme.S(34);
-            int cardH = padY * 2 + itemH * _items.Count;
+
+            // The chip row: pills of equal width, side by side.
+            int chipH = Theme.S(34), chipGap = Theme.S(6), chipPad = Theme.S(12);
+            int chipW = 0;
+            foreach (var c in _chips)
+                chipW = Math.Max(chipW, TextRenderer.MeasureText(c.Text, _chipFont).Width + Theme.S(18));
+            int rowH = _chips.Count > 0 ? Theme.S(10) + chipH + Theme.S(4) : 0;
+            if (_chips.Count > 0)
+                cardW = Math.Max(cardW, chipPad * 2 + _chips.Count * chipW + (_chips.Count - 1) * chipGap);
+            int cardH = padY * 2 + itemH * _items.Count + rowH;
 
             var size = new Size(cardW + margin * 2, cardH + margin * 2);
             int x = Math.Max(0, Math.Min(at.X - margin, host.ClientSize.Width - size.Width));
@@ -73,6 +105,19 @@ namespace KidNotepad
             {
                 it.Bounds = new RectangleF(_card.X + Theme.S(6), top, _card.Width - Theme.S(12), itemH);
                 top += itemH;
+            }
+            _separatorY = top + Theme.S(4);
+            if (_chips.Count > 0)
+            {
+                // Stretch the pills to fill the row evenly.
+                float inner = cardW - chipPad * 2;
+                float w = (inner - (_chips.Count - 1) * chipGap) / _chips.Count;
+                float cx = _card.X + chipPad, cy = top + Theme.S(10);
+                foreach (var c in _chips)
+                {
+                    c.Bounds = new RectangleF(cx, cy, w, chipH);
+                    cx += w + chipGap;
+                }
             }
 
             // Remember what is behind the menu, so the rounded corners and shadow blend in.
@@ -127,6 +172,24 @@ namespace KidNotepad
                 TextRenderer.DrawText(g, it.Text, _font, textRect, Theme.Ink,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
             }
+
+            if (_chips.Count == 0) return;
+            using (var line = new Pen(Theme.Line, Math.Max(1f, Theme.Scale)))
+                g.DrawLine(line, _card.X + Theme.S(16), _separatorY, _card.Right - Theme.S(16), _separatorY);
+            for (int i = 0; i < _chips.Count; i++)
+            {
+                var c = _chips[i];
+                bool hover = _hover == ChipBase + i;
+                if (c.Selected || hover)
+                {
+                    using (var path = Theme.RoundRect(c.Bounds, c.Bounds.Height / 2))
+                    using (var b = new SolidBrush(c.Selected ? Theme.Line : Theme.SurfaceHover))
+                        g.FillPath(b, path);
+                }
+                TextRenderer.DrawText(g, c.Text, _chipFont, Rectangle.Round(c.Bounds),
+                    c.Dimmed ? Theme.InkSoft : Theme.Ink,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+            }
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -147,7 +210,7 @@ namespace KidNotepad
             base.OnMouseUp(e);
             int h = HitTest(e.Location);
             if (h < 0) return;
-            var action = _items[h].Action;
+            var action = h >= ChipBase ? _chips[h - ChipBase].Action : _items[h].Action;
             Close();
             action();
         }
@@ -156,6 +219,8 @@ namespace KidNotepad
         {
             for (int i = 0; i < _items.Count; i++)
                 if (_items[i].Bounds.Contains(p)) return i;
+            for (int i = 0; i < _chips.Count; i++)
+                if (_chips[i].Bounds.Contains(p)) return ChipBase + i;
             return -1;
         }
     }

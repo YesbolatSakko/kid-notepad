@@ -49,11 +49,12 @@ namespace KidNotepad
             else _held.Remove(raw.VirtualKey);
 
             bool shift = IsHeld(Keys.LShiftKey) || IsHeld(Keys.RShiftKey) || IsHeld(Keys.ShiftKey);
-            bool command = IsHeld(Keys.LControlKey) || IsHeld(Keys.RControlKey) || IsHeld(Keys.ControlKey)
-                        || IsHeld(Keys.LMenu) || IsHeld(Keys.RMenu) || IsHeld(Keys.Menu)
-                        || IsHeld(Keys.LWin) || IsHeld(Keys.RWin);
+            bool ctrl = IsHeld(Keys.LControlKey) || IsHeld(Keys.RControlKey) || IsHeld(Keys.ControlKey);
+            bool altOrWin = IsHeld(Keys.LMenu) || IsHeld(Keys.RMenu) || IsHeld(Keys.Menu)
+                         || IsHeld(Keys.LWin) || IsHeld(Keys.RWin);
+            bool command = ctrl || altOrWin;
 
-            var press = new KeyPress(key, raw.ScanCode, raw.IsDown && wasHeld, shift, command);
+            var press = new KeyPress(key, raw.ScanCode, raw.IsDown && wasHeld, shift, command, ctrl && !altOrWin);
 
             if (raw.IsDown)
             {

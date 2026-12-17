@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -28,10 +29,14 @@ namespace KidNotepad
 
         private bool _drawMode;
         private bool _swallowLeftUp;
+        private List<string> _menuLanguages;   // found once at start (installed keyboards)
+        private Point _menuPoint;
 
         public MainForm()
         {
             Text = "Kid Notepad";
+            Strings.PickStartLanguage();
+            _menuLanguages = Strings.MenuLanguages(_languages.All, 8);
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
@@ -87,6 +92,9 @@ namespace KidNotepad
             _typing = new TypingReactor(_text, _languages);
             _router.AddReactor(new LanguageSwitchReactor(_languages));
             _router.AddReactor(_typing);
+            _router.AddReactor(new UndoReactor(
+                delegate { if (_drawMode && !_menu.IsOpen) _canvas.Undo(); },
+                delegate { if (_drawMode && !_menu.IsOpen) _canvas.Redo(); }));
             // Later: _router.AddReactor(new SynthReactor(...));
 
             _hook.KeyEvent += _router.Handle;
@@ -127,17 +135,38 @@ namespace KidNotepad
 
         private void OpenMenu(Point screenPoint)
         {
+            _menuPoint = screenPoint;
             _menu.ClearItems();
-            if (_drawMode) _menu.Add("Write", Theme.Accent(4), delegate { SetDrawMode(false); });
-            else _menu.Add("Draw", Theme.Accent(4), delegate { SetDrawMode(true); });
-            _menu.Add("Clear", Theme.Accent(0), ClearPage);
-            _menu.Add("Save picture", Theme.Accent(5), SavePicture);
+            if (_drawMode) _menu.Add(Strings.Get("Write"), Theme.Accent(4), delegate { SetDrawMode(false); });
+            else _menu.Add(Strings.Get("Draw"), Theme.Accent(4), delegate { SetDrawMode(true); });
+            _menu.Add(Strings.Get("Clear"), Theme.Accent(0), ClearPage);
+            _menu.Add(Strings.Get("SavePicture"), Theme.Accent(5), SavePicture);
+            foreach (string code in _menuLanguages)
+            {
+                string c = code;
+                bool translated = Strings.IsTranslated(c);
+                _menu.AddChip(Strings.ShortLabel(c), c == Strings.Current, !translated, delegate { PickInterfaceLanguage(c); });
+            }
             _menu.Open(PointToClient(screenPoint));
+        }
+
+        /// <summary>A language pill in the menu was clicked.</summary>
+        private void PickInterfaceLanguage(string code)
+        {
+            if (!Strings.IsTranslated(code))
+            {
+                ShowStatus(Strings.Get("NoTranslation"));
+                return;
+            }
+            Strings.SetLanguage(code);
+            ShowStatus(Strings.Get("LanguageName"));
+            Update();                 // let the old menu disappear from the screen first
+            OpenMenu(_menuPoint);     // then show it again, in the new language
         }
 
         private void ClearPage()
         {
-            if (_drawMode) _canvas.ClearSheet();
+            if (_drawMode) _canvas.ClearSheet();   // can be undone with Ctrl+Z
             else _text.Clear();
         }
 
@@ -156,8 +185,8 @@ namespace KidNotepad
             using (picture)
             {
                 string path = PictureSaver.Save(picture);
-                if (path != null) ShowStatus("Saved to Pictures", "Saved");
-                else ShowStatus("Couldn't save the picture", "Not saved");
+                if (path != null) ShowStatus(Strings.Get("Saved"), Strings.Get("SavedShort"));
+                else ShowStatus(Strings.Get("NotSaved"), Strings.Get("NotSavedShort"));
             }
         }
 
