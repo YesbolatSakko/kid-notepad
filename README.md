@@ -1,19 +1,27 @@
 # Kid Notepad 🧸
 
-A full-screen notepad and drawing sheet **that blocks hotkeys** for a small child who presses every key.
+A low-stimulation, full-screen notepad and drawing sheet for Windows that **blocks hotkeys**,
+for toddlers who want to get at the computer, slam the keys and wiggle the mouse.
 Letters and numbers appear in big, calm, rounded text; drawing uses soft pastel colors.
-Shortcuts and special keys do nothing, so the child can't close the app, switch windows,
-open the Start menu or change screen settings.
+No sounds, no animations. Shortcuts and special keys do nothing, so the child can't close the app,
+switch windows, open the Start menu or change system settings.
 
 ![icon](assets/bear.png)
 
 ## How to run
 
-Double-click the **Kid Notepad** shortcut on the desktop (the little bear),
-or `KidNotepad.exe` in this folder.
-Nothing needs to be installed: it uses .NET Framework 4.8, which is already part of Windows 10/11.
+1. Download `KidNotepad.exe` from the [latest release](../../releases/latest).
+2. Run it. That's all: one portable exe (fonts and icon are built in), no installer, no admin rights,
+   nothing written to the registry or disk except pictures you save yourself.
 
-If you downloaded it from GitHub, get `KidNotepad.exe` from the **Releases** page.
+Requirements: Windows 10 or 11 (uses .NET Framework 4.8, which is part of Windows).
+
+The exe isn't code-signed, so the first launch may show *"Windows protected your PC"*:
+click **More info → Run anyway**. Some antivirus tools are wary of keyboard hooks in unsigned programs;
+the full source is here, and you can build the exe yourself (see [below](#building-from-source)).
+
+Optional: `tools\make-shortcut.ps1` puts a shortcut with the app's icon on the desktop
+(it points to `KidNotepad.exe` in the repo folder, so use it after building from source).
 
 ## How to exit
 
@@ -64,10 +72,9 @@ are remembered, so drawing stays instant.
 
 ### Look
 
-- Font: **Nunito** (rounded, friendly, very readable, with all Russian and Kazakh letters), built into the exe.
-  The text uses a medium weight so letters are clear for small eyes.
-- Colors: warm paper background, dark brown text (contrast about 10:1, which is very easy to read).
-- The app follows the screen's real scale (100%, 150%, 175% …), even if Windows scaling was changed without signing out.
+- Font: **Nunito** (rounded, with full Cyrillic incl. Kazakh letters), embedded in the exe, medium weight.
+- Colors: warm paper background, dark brown text (contrast about 10:1).
+- Per-monitor DPI aware (100%, 150%, 175% …), even if Windows scaling was changed without signing out.
 
 ## Translations (help welcome)
 
@@ -143,36 +150,30 @@ keys are physically held, before any program can stop the key. So the app, every
 immediately sends Windows a fake "Windows key released". Windows then never thinks the Windows key is held,
 and those shortcuts can't fire.
 
-## How to rebuild after changing the code
+## Building from source
 
-Double-click **`build.cmd`**, or run:
-
-```powershell
-cmd /c "C:\Software\Notepad kid\build.cmd"
-```
-
-It uses the C# compiler that ships with Windows, so no tools need installing.
-The new `KidNotepad.exe` appears in this folder (close the app first, or the old file is locked).
-
-Other helpers:
+C# 5 / WinForms on .NET Framework 4.8, compiled with the `csc.exe` that ships with Windows: no SDK or
+Visual Studio needed. From the repo folder:
 
 ```powershell
-python "C:\Software\Notepad kid\tools\make-fonts.py"
+git clone https://github.com/YesbolatSakko/kid-notepad.git
+cd kid-notepad
+cmd /c build.cmd
 ```
-makes the two fixed-weight fonts from `assets\fonts\Nunito.ttf` (needs `pip install fonttools`; only
-needed if you want different font weights).
 
-```powershell
-powershell -ExecutionPolicy Bypass -File "C:\Software\Notepad kid\tools\make-icon.ps1"
-```
-draws the bear icon again (`assets\bear.ico`), and
+`KidNotepad.exe` appears in the repo root (close the running app first, or the old file is locked).
 
-```powershell
-powershell -ExecutionPolicy Bypass -File "C:\Software\Notepad kid\tools\make-shortcut.ps1"
-```
-puts the desktop shortcut back.
+Helpers in `tools\`:
 
-## How the code is organized (for later: the synthesizer)
+| Script | Does |
+|---|---|
+| `make-fonts.py` | builds the two fixed-weight fonts from `assets\fonts\Nunito.ttf` (`pip install fonttools`) |
+| `make-icon.ps1` | redraws `assets\bear.ico` |
+| `make-shortcut.ps1` | puts a desktop shortcut to the built exe |
+
+Run the `.ps1` scripts with `powershell -ExecutionPolicy Bypass -File tools\<name>.ps1`.
+
+## How the code is organized
 
 All source code is in `src\`:
 
