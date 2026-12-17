@@ -202,6 +202,10 @@ To add sound later, write a new class (for example `SynthReactor`) that implemen
 `_router.AddReactor(new SynthReactor());`. Key up/down and "is this a held-key repeat"
 are already provided, which a synthesizer needs (note on / note off).
 
+## License
+
+MIT, see [LICENSE](LICENSE). The bundled Nunito font is under its own license (below).
+
 ## Credits
 
 Font: [Nunito](https://github.com/googlefonts/nunito) by The Nunito Project Authors,
