@@ -21,9 +21,12 @@ namespace KidNotepad
             _languages = languages;
         }
 
+        /// <summary>Off while drawing, so hidden text doesn't fill up.</summary>
+        public bool Enabled = true;
+
         public void OnKeyDown(KeyPress press)
         {
-            if (press.CommandModifier) return;
+            if (!Enabled || press.CommandModifier) return;
 
             Keys k = press.Key;
 

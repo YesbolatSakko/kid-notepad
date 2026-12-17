@@ -1,8 +1,9 @@
 # Kid Notepad 🧸
 
-A full-screen notepad for a small child who presses every key. Letters and numbers
-appear in big, calm text. Shortcuts and special keys do nothing, so the child can't
-close the app, switch windows, open the Start menu or change screen settings.
+A full-screen notepad and drawing sheet for a small child who presses every key.
+Letters and numbers appear in big, calm, rounded text; drawing uses soft pastel colors.
+Shortcuts and special keys do nothing, so the child can't close the app, switch windows,
+open the Start menu or change screen settings.
 
 ![icon](assets/bear.png)
 
@@ -33,10 +34,32 @@ Backup exit: **Ctrl+Alt+Delete** → **Task Manager** → end "KidNotepad".
 | **Everything else** | nothing. This includes Windows key, Alt, Alt+Tab, Alt+F4, Ctrl+anything, F1–F12, a single Esc, Tab, arrows, punctuation, Print Screen, the Copilot key, media/volume/launch keys, and Win+Alt+B (HDR) |
 
 - Left click puts the cursor where you click.
-- Right click opens a small menu: **Clear**, and the installed keyboard languages (the current one is ticked).
+- **Right click** opens a small soft menu:
+  - **Draw** / **Write**: switch between the drawing sheet and the notepad (each keeps its content).
+  - **Clear**: empties the current page.
+  - **Save picture**: saves what is on the page as a PNG in *Pictures\Kid Notepad*
+    ("Saved to Pictures" shows briefly in the bottom-right corner).
 - The language switch works only inside the app; the Windows language setting isn't changed.
-- The text is never saved; it is gone when the app closes.
+- Nothing is saved unless you choose **Save picture**; text and drawings are gone when the app closes.
 - Only one copy can run at a time.
+
+### Drawing
+
+Right click → **Draw**. At the bottom is a tray with:
+
+- **8 pastel colors**: cocoa brown, rose, peach, butter yellow, sage green, sky blue, lavender, blossom pink;
+- an **eraser** (click it again, or pick a color, to go back to the brush);
+- a **size slider**, with a dot on the right showing the brush size.
+
+The mouse pointer becomes a ring the size of the brush. Works with mouse, touchpad, touch screen and pen.
+Keys don't type anything while drawing.
+
+### Look
+
+- Font: **Nunito** (rounded, friendly, very readable, with all Russian and Kazakh letters), built into the exe.
+  The text uses a medium weight so letters are clear for small eyes.
+- Colors: warm paper background, dark brown text (contrast about 10:1, which is very easy to read).
+- The app follows the screen's real scale (100%, 150%, 175% …), even if Windows scaling was changed without signing out.
 
 ## Tested shortcuts
 
@@ -98,6 +121,12 @@ The new `KidNotepad.exe` appears in this folder (close the app first, or the old
 Other helpers:
 
 ```powershell
+python "C:\Software\Notepad kid\tools\make-fonts.py"
+```
+makes the two fixed-weight fonts from `assets\fonts\Nunito.ttf` (needs `pip install fonttools`; only
+needed if you want different font weights).
+
+```powershell
 powershell -ExecutionPolicy Bypass -File "C:\Software\Notepad kid\tools\make-icon.ps1"
 ```
 draws the bear icon again (`assets\bear.ico`), and
@@ -120,7 +149,12 @@ All source code is in `src\`:
 | `KeyboardLanguages.cs` | installed keyboard languages, and the Alt+Shift / Win+Space switching reactor |
 | `TripleEscapeExit.cs` | the Esc ×3 exit |
 | `AccessibilityGuard.cs` | turns off the Sticky/Filter/Toggle Keys shortcuts while the app is open, restores them on exit |
-| `MainForm.cs` | the window, colors, font, right-click menu, language label |
+| `Theme.cs` | colors, pastel palette, fonts, sizes, rounded shapes and soft shadows |
+| `SoftMenu.cs` | the right-click menu, drawn in the app's own style |
+| `DrawingCanvas.cs` | the drawing sheet (brush, eraser, ring-shaped pointer) |
+| `BottomBar.cs` | the tool tray (colors, eraser, size slider) and the quiet status text |
+| `PictureSaver.cs` | saves pictures to *Pictures\Kid Notepad* |
+| `MainForm.cs` | the window: Write and Draw pages, menu actions |
 | `Program.cs` | starts the app |
 | `Native.cs` | Windows functions the app calls |
 
@@ -128,3 +162,9 @@ To add sound later, write a new class (for example `SynthReactor`) that implemen
 `IKeyReactor`, and add one line in `MainForm.cs`:
 `_router.AddReactor(new SynthReactor());`. Key up/down and "is this a held-key repeat"
 are already provided, which a synthesizer needs (note on / note off).
+
+## Credits
+
+Font: [Nunito](https://github.com/googlefonts/nunito) by The Nunito Project Authors,
+SIL Open Font License 1.1 (see `assets/fonts/OFL.txt`). The embedded fixed-weight copies are renamed
+"Nunito Kid Text" and "Nunito Kid UI".

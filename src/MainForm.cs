@@ -5,24 +5,29 @@ using System.Windows.Forms;
 namespace KidNotepad
 {
     /// <summary>
-    /// The full-screen, always-on-top window with one big text area.
+    /// The full-screen, always-on-top window. Two pages:
+    ///  - Write: one big text area.
+    ///  - Draw:  a sheet to draw on, with a tool tray at the bottom.
+    /// Right click anywhere opens the soft menu (switch page, clear, save picture).
     /// </summary>
-    internal sealed class MainForm : Form
+    internal sealed class MainForm : Form, IMessageFilter
     {
-        // Calm colors: warm paper background, soft dark-blue text.
-        private static readonly Color Paper = Color.FromArgb(246, 241, 231);
-        private static readonly Color Ink = Color.FromArgb(52, 70, 92);
-        private static readonly Color Hint = Color.FromArgb(150, 160, 170);
-
+        private readonly Panel _writePage;
         private readonly TextBox _text;
-        private readonly Label _languageLabel;
-        private readonly ContextMenuStrip _menu;
+        private readonly DrawingCanvas _canvas;
+        private readonly BottomBar _bar;
+        private readonly SoftMenu _menu;
+
         private readonly KeyboardLanguages _languages = new KeyboardLanguages();
         private readonly KeyboardHook _hook = new KeyboardHook();
         private readonly AccessibilityGuard _accessibility = new AccessibilityGuard();
         private readonly KeyRouter _router;
+        private readonly TypingReactor _typing;
         private readonly Timer _keepInFront;
-        private readonly Timer _hideLanguageLabel;
+        private readonly Timer _clearStatus;
+
+        private bool _drawMode;
+        private bool _swallowLeftUp;
 
         public MainForm()
         {
@@ -33,14 +38,8 @@ namespace KidNotepad
             Bounds = Screen.PrimaryScreen.Bounds;
             TopMost = true;
             ShowInTaskbar = false;
-            BackColor = Paper;
-            Padding = new Padding(60, 50, 60, 50);
+            BackColor = Theme.Paper;
             KeyPreview = false;
-
-            _menu = new ContextMenuStrip();
-            _menu.Font = new Font("Segoe UI", 20f);
-            _menu.Opening += delegate { BuildMenu(); };
-            BuildMenu();
 
             _text = new TextBox
             {
@@ -48,42 +47,46 @@ namespace KidNotepad
                 WordWrap = true,
                 ScrollBars = ScrollBars.None,
                 BorderStyle = BorderStyle.None,
-                BackColor = Paper,
-                ForeColor = Ink,
-                Font = new Font("Segoe UI", 56f, FontStyle.Regular),
+                BackColor = Theme.Paper,
+                ForeColor = Theme.Ink,
+                Font = Theme.TextFont(56f),
                 Dock = DockStyle.Fill,
                 AllowDrop = false,
                 ShortcutsEnabled = false,   // no built-in copy/paste/undo shortcuts
-                ContextMenuStrip = _menu,   // replaces the default copy/paste menu
                 HideSelection = false,
             };
-
-            // Small, quiet language name in the bottom-right corner, shown briefly on switch.
-            // It has its own thin strip at the bottom, so the text never covers it.
-            _languageLabel = new Label
+            _writePage = new Panel
             {
-                AutoSize = false,
-                Dock = DockStyle.Bottom,
-
-                TextAlign = ContentAlignment.BottomRight,
-                Font = new Font("Segoe UI", 18f),
-                ForeColor = Hint,
-                BackColor = Paper,
-                Text = "",
+                Dock = DockStyle.Fill,
+                BackColor = Theme.Paper,
+                Padding = new Padding(Theme.S(64), Theme.S(48), Theme.S(64), 0),
             };
-            _languageLabel.Height = _languageLabel.Font.Height + 12; // fits the text at any display scaling
-            Controls.Add(_languageLabel);
-            Controls.Add(_text);
-            _text.BringToFront(); // the text box fills whatever space the strip leaves
+            _writePage.Controls.Add(_text);
 
-            _hideLanguageLabel = new Timer { Interval = 2500 };
-            _hideLanguageLabel.Tick += delegate { _hideLanguageLabel.Stop(); _languageLabel.Text = ""; };
-            _languages.Changed += ShowLanguage;
+            _canvas = new DrawingCanvas { Dock = DockStyle.Fill, Visible = false };
+            _bar = new BottomBar();
+            _menu = new SoftMenu();
+
+            Controls.Add(_bar);
+            Controls.Add(_writePage);
+            Controls.Add(_canvas);
+            Controls.Add(_menu);
+            _writePage.BringToFront();
+            _canvas.BringToFront();
+            _menu.BringToFront();
+
+            _bar.ToolsChanged += ApplyTools;
+            ApplyTools();
+
+            _clearStatus = new Timer { Interval = 2500 };
+            _clearStatus.Tick += delegate { _clearStatus.Stop(); _bar.Status = ""; };
+            _languages.Changed += delegate { ShowStatus(_languages.NameOf(_languages.Current)); };
 
             var exit = new TripleEscapeExit(Close);
             _router = new KeyRouter(exit);
+            _typing = new TypingReactor(_text, _languages);
             _router.AddReactor(new LanguageSwitchReactor(_languages));
-            _router.AddReactor(new TypingReactor(_text, _languages));
+            _router.AddReactor(_typing);
             // Later: _router.AddReactor(new SynthReactor(...));
 
             _hook.KeyEvent += _router.Handle;
@@ -93,7 +96,7 @@ namespace KidNotepad
             _keepInFront.Tick += delegate
             {
                 _accessibility.Watch();
-                if (Native.GetForegroundWindow() != Handle && !_menu.Visible)
+                if (Native.GetForegroundWindow() != Handle)
                 {
                     Native.SetForegroundWindow(Handle);
                     Activate();
@@ -101,36 +104,117 @@ namespace KidNotepad
             };
         }
 
-        /// <summary>Right-click menu: Clear, then one entry per keyboard language.</summary>
-        private void BuildMenu()
-        {
-            _menu.Items.Clear();
-            _menu.Items.Add("Clear", null, delegate { _text.Clear(); });
+        // ---------- Pages ----------
 
-            if (_languages.All.Count > 1)
+        private void SetDrawMode(bool draw)
+        {
+            _drawMode = draw;
+            _canvas.Visible = draw;
+            _writePage.Visible = !draw;
+            _bar.ToolsVisible = draw;
+            _typing.Enabled = !draw;
+            if (draw) _canvas.Focus(); else _text.Focus();
+        }
+
+        private void ApplyTools()
+        {
+            _canvas.BrushColor = _bar.SelectedColor;
+            _canvas.BrushSize = _bar.BrushSize;
+            _canvas.Eraser = _bar.EraserOn;
+        }
+
+        // ---------- Menu ----------
+
+        private void OpenMenu(Point screenPoint)
+        {
+            _menu.ClearItems();
+            if (_drawMode) _menu.Add("Write", Theme.Accent(4), delegate { SetDrawMode(false); });
+            else _menu.Add("Draw", Theme.Accent(4), delegate { SetDrawMode(true); });
+            _menu.Add("Clear", Theme.Accent(0), ClearPage);
+            _menu.Add("Save picture", Theme.Accent(5), SavePicture);
+            _menu.Open(PointToClient(screenPoint));
+        }
+
+        private void ClearPage()
+        {
+            if (_drawMode) _canvas.ClearSheet();
+            else _text.Clear();
+        }
+
+        private void SavePicture()
+        {
+            Bitmap picture;
+            if (_drawMode)
             {
-                _menu.Items.Add(new ToolStripSeparator());
-                for (int i = 0; i < _languages.All.Count; i++)
-                {
-                    int index = i;
-                    var item = new ToolStripMenuItem(_languages.NameOf(_languages.All[i]));
-                    item.Checked = i == _languages.CurrentIndex;
-                    item.Click += delegate { _languages.Select(index); };
-                    _menu.Items.Add(item);
-                }
+                picture = _canvas.Snapshot();
+            }
+            else
+            {
+                Update(); // make sure the closed menu is gone from the screen
+                picture = PictureSaver.CaptureScreen(_writePage.RectangleToScreen(_writePage.ClientRectangle));
+            }
+            using (picture)
+            {
+                string path = PictureSaver.Save(picture);
+                if (path != null) ShowStatus("Saved to Pictures", "Saved");
+                else ShowStatus("Couldn't save the picture", "Not saved");
             }
         }
 
-        private void ShowLanguage()
+        private void ShowStatus(string text, string shortText = null)
         {
-            _languageLabel.Text = _languages.NameOf(_languages.Current);
-            _hideLanguageLabel.Stop();
-            _hideLanguageLabel.Start();
+            _bar.SetStatus(text, shortText);
+            _clearStatus.Stop();
+            _clearStatus.Start();
         }
+
+        /// <summary>
+        /// Sees every mouse click in the app before the controls do:
+        /// right click opens the menu; a click outside an open menu only closes it.
+        /// </summary>
+        public bool PreFilterMessage(ref Message m)
+        {
+            const int WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202, WM_LBUTTONDBLCLK = 0x0203;
+            const int WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205, WM_RBUTTONDBLCLK = 0x0206;
+            const int WM_MBUTTONDOWN = 0x0207;
+
+            int msg = m.Msg;
+            if (msg < WM_LBUTTONDOWN || msg > WM_MBUTTONDOWN) return false;
+
+            Point screen = Control.MousePosition;
+            bool onMenu = _menu.IsOpen && _menu.RectangleToScreen(_menu.ClientRectangle).Contains(screen);
+            if (onMenu) return false; // the menu handles its own clicks
+
+            if (msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK)
+            {
+                if (_menu.IsOpen) _menu.Close();
+                return true; // nothing else reacts to the right button
+            }
+            if (msg == WM_RBUTTONUP)
+            {
+                OpenMenu(screen);
+                return true;
+            }
+            if (_menu.IsOpen && (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_MBUTTONDOWN))
+            {
+                _menu.Close();
+                _swallowLeftUp = msg != WM_MBUTTONDOWN;
+                return true; // this click only closes the menu
+            }
+            if (msg == WM_LBUTTONUP && _swallowLeftUp)
+            {
+                _swallowLeftUp = false;
+                return true;
+            }
+            return false;
+        }
+
+        // ---------- Window life ----------
 
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            Application.AddMessageFilter(this);
             _accessibility.Start();
             _hook.Install();
             _keepInFront.Start();
@@ -146,6 +230,7 @@ namespace KidNotepad
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            Application.RemoveMessageFilter(this);
             _keepInFront.Stop();
             _hook.Dispose();
             _accessibility.Dispose();
