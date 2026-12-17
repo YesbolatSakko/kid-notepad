@@ -57,11 +57,25 @@ Ctrl+W/A/Z/V, browser/mail/calculator/"My Computer" keys, volume and play keys, 
   often volume on laptops). The laptop's own chip and drivers handle them, and they never reach Windows as key presses.
 - **Power, sleep and lid buttons.** These are hardware buttons, not keyboard keys. To make the power button do nothing,
   set it in Windows: *Settings → System → Power → Lid & power button controls*.
-- **Accessibility shortcuts triggered by holding a key** (holding right Shift 8 s for Filter Keys,
-  holding Num Lock 5 s for Toggle Keys) weren't tested. You can turn them off in
-  *Settings → Accessibility → Keyboard*.
+- **Accessibility shortcuts** (Shift pressed 5 times = Sticky Keys, right Shift held 8 s = Filter Keys,
+  Num Lock held 5 s = Toggle Keys) are handled since version 2.1, see below.
 - **Touchpad and touchscreen gestures** (three- or four-finger swipes, swiping in from the screen edge). These are
   mouse/touch input, not keys. The app pulls itself back to the front within about a second if something takes its place.
+
+### Sticky Keys, Filter Keys, Toggle Keys
+
+Filter Keys is dangerous for this app's purpose: once on, short key presses are ignored and every key
+clicks, so the keyboard seems broken (even after the app is closed). While Kid Notepad is open it:
+
+1. switches off the keyboard shortcuts of Sticky Keys, Filter Keys and Toggle Keys, and
+2. checks about once a second and turns Sticky Keys / Filter Keys off again if they got turned on anyway
+   (unless they were already on before the app started).
+
+Only the live settings are changed, never the saved ones. Closing with Esc ×3 puts everything back
+exactly as it was. If the app is killed (Task Manager), your saved settings come back at the next sign-in.
+
+If Filter Keys ever gets turned on outside the app: *Settings → Accessibility → Keyboard → Filter keys* → off,
+or hold right Shift for 8 seconds again.
 
 ### How Win+Alt+B is blocked
 
@@ -105,6 +119,7 @@ All source code is in `src\`:
 | `TypingReactor.cs` | the reactor that types into the text box, in the chosen language |
 | `KeyboardLanguages.cs` | installed keyboard languages, and the Alt+Shift / Win+Space switching reactor |
 | `TripleEscapeExit.cs` | the Esc ×3 exit |
+| `AccessibilityGuard.cs` | turns off the Sticky/Filter/Toggle Keys shortcuts while the app is open, restores them on exit |
 | `MainForm.cs` | the window, colors, font, right-click menu, language label |
 | `Program.cs` | starts the app |
 | `Native.cs` | Windows functions the app calls |

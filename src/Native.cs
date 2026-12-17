@@ -49,6 +49,10 @@ namespace KidNotepad
         [DllImport("user32.dll")]
         public static extern bool SetProcessDPIAware();
 
+        // Accessibility settings (STICKYKEYS / FILTERKEYS / TOGGLEKEYS passed as uint arrays).
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, uint[] pvParam, uint fWinIni);
+
         public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
         public const uint KEYEVENTF_KEYUP = 0x0002;
 

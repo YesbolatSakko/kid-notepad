@@ -19,6 +19,7 @@ namespace KidNotepad
         private readonly ContextMenuStrip _menu;
         private readonly KeyboardLanguages _languages = new KeyboardLanguages();
         private readonly KeyboardHook _hook = new KeyboardHook();
+        private readonly AccessibilityGuard _accessibility = new AccessibilityGuard();
         private readonly KeyRouter _router;
         private readonly Timer _keepInFront;
         private readonly Timer _hideLanguageLabel;
@@ -91,6 +92,7 @@ namespace KidNotepad
             _keepInFront = new Timer { Interval = 700 };
             _keepInFront.Tick += delegate
             {
+                _accessibility.Watch();
                 if (Native.GetForegroundWindow() != Handle && !_menu.Visible)
                 {
                     Native.SetForegroundWindow(Handle);
@@ -129,6 +131,7 @@ namespace KidNotepad
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            _accessibility.Start();
             _hook.Install();
             _keepInFront.Start();
             Activate();
@@ -145,6 +148,7 @@ namespace KidNotepad
         {
             _keepInFront.Stop();
             _hook.Dispose();
+            _accessibility.Dispose();
             base.OnFormClosed(e);
         }
     }

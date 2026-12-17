@@ -15,6 +15,10 @@ namespace KidNotepad
                 if (!isNew) return; // already running
 
                 Native.SetProcessDPIAware();
+                // An unexpected error must not pop up a dialog a child could click: keep going.
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+                Application.ThreadException += delegate { };
+
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.Run(new MainForm());
