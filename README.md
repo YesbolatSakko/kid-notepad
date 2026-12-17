@@ -1,6 +1,6 @@
 # Kid Notepad 🧸
 
-A full-screen notepad and drawing sheet for a small child who presses every key.
+A full-screen notepad and drawing sheet **that blocks hotkeys** for a small child who presses every key.
 Letters and numbers appear in big, calm, rounded text; drawing uses soft pastel colors.
 Shortcuts and special keys do nothing, so the child can't close the app, switch windows,
 open the Start menu or change screen settings.
