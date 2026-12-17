@@ -204,7 +204,11 @@ are already provided, which a synthesizer needs (note on / note off).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The bundled Nunito font is under its own license (below).
+Copyright (C) 2026 Yesbolat Sakko.
+
+[GPL-3.0](LICENSE): free to use, study, change and share. Anyone who distributes this app or a modified
+version (for free or for money) must pass it on under the same license, with its full source code.
+The bundled Nunito font is under its own license (below).
 
 ## Credits
 
