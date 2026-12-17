@@ -49,8 +49,14 @@ namespace KidNotepad
         [DllImport("user32.dll")]
         public static extern bool SetProcessDPIAware();
 
-        // Keeps the screen awake while the app is open (not used yet, available for later).
-        [DllImport("kernel32.dll")]
-        public static extern uint SetThreadExecutionState(uint esFlags);
+        public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
+        public const uint KEYEVENTF_KEYUP = 0x0002;
+
+        [DllImport("user32.dll")]
+        public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int ToUnicodeEx(uint wVirtKey, uint wScanCode, byte[] lpKeyState,
+            [Out] char[] pwszBuff, int cchBuff, uint wFlags, IntPtr dwhkl);
     }
 }
