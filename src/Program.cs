@@ -14,10 +14,12 @@ namespace KidNotepad
             {
                 if (!isNew) return; // already running
 
-                Native.SetProcessDPIAware();
+                Theme.Scale = Native.SetupDpi();
                 // An unexpected error must not pop up a dialog a child could click: keep going.
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
                 Application.ThreadException += delegate { };
+
+                Theme.LoadFonts();
 
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);

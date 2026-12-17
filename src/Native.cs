@@ -49,6 +49,51 @@ namespace KidNotepad
         [DllImport("user32.dll")]
         public static extern bool SetProcessDPIAware();
 
+        // Per-monitor DPI awareness (Windows 10 1703+): the app gets the screen's *current* scale,
+        // even if it was changed without signing out.
+        [DllImport("user32.dll")]
+        public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+        public static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new IntPtr(-4);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct POINT { public int X, Y; }
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
+
+        [DllImport("shcore.dll")]
+        public static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+        /// <summary>Makes the app sharp at any scale and returns the primary screen's scale (1.0 = 100%).</summary>
+        public static float SetupDpi()
+        {
+            try
+            {
+                if (!SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2))
+                    SetProcessDPIAware();
+            }
+            catch (EntryPointNotFoundException)
+            {
+                SetProcessDPIAware();
+            }
+            try
+            {
+                uint x, y;
+                IntPtr monitor = MonitorFromPoint(new POINT(), 1 /* primary */);
+                if (GetDpiForMonitor(monitor, 0 /* effective */, out x, out y) == 0 && x > 0) return x / 96f;
+            }
+            catch (DllNotFoundException) { }
+            catch (EntryPointNotFoundException) { }
+            using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) return g.DpiX / 96f;
+        }
+
+        // Makes an embedded font usable by GDI (the text box) for this process only.
+        [DllImport("gdi32.dll")]
+        public static extern IntPtr AddFontMemResourceEx(IntPtr pbFont, uint cbFont, IntPtr pdv, ref uint pcFonts);
+
+        [DllImport("user32.dll")]
+        public static extern bool DestroyIcon(IntPtr hIcon);
+
         // Accessibility settings (STICKYKEYS / FILTERKEYS / TOGGLEKEYS passed as uint arrays).
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, uint[] pvParam, uint fWinIni);
